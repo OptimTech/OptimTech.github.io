@@ -49,6 +49,83 @@
       margin: 0 auto;
     }
 
+    .login-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.82)),
+        url("https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=1600&q=80") center/cover;
+    }
+
+    .login-screen.hidden {
+      display: none;
+    }
+
+    .site-content.locked {
+      display: none;
+    }
+
+    .login-panel {
+      width: min(420px, 100%);
+      padding: 26px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .login-panel .brand {
+      margin-bottom: 20px;
+    }
+
+    .login-panel h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.1;
+    }
+
+    .login-panel p {
+      margin: 0 0 18px;
+      color: var(--muted);
+    }
+
+    .login-form {
+      display: grid;
+      gap: 12px;
+    }
+
+    .login-form label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .login-form input {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      font: inherit;
+    }
+
+    .login-error {
+      display: none;
+      margin: 2px 0 0;
+      color: #9b1c1c;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .login-error.visible {
+      display: block;
+    }
+
     .nav {
       position: sticky;
       top: 0;
@@ -201,7 +278,7 @@
     }
 
     .data-status {
-      display: inline-flex;
+      display: none;
       align-items: center;
       margin-top: 12px;
       padding: 6px 10px;
@@ -761,6 +838,30 @@
   </style>
 </head>
 <body>
+  <section class="login-screen" id="loginScreen">
+    <div class="login-panel">
+      <div class="brand">
+        <img class="brand-logo" src="logo.png" alt="DRDI Supply logo">
+        <span>DRDI Supply</span>
+      </div>
+      <h1>Catalog Login</h1>
+      <p>Enter your account details to view the product catalog.</p>
+      <form class="login-form" id="loginForm">
+        <div>
+          <label for="loginUsername">Username</label>
+          <input id="loginUsername" name="username" type="text" autocomplete="username" required>
+        </div>
+        <div>
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <p class="login-error" id="loginError">Incorrect username or password.</p>
+        <button class="button" type="submit">Login</button>
+      </form>
+    </div>
+  </section>
+
+  <div class="site-content locked" id="siteContent">
   <nav class="nav">
     <div class="container nav-inner">
       <a class="brand" href="#">
@@ -771,6 +872,7 @@
         <a href="#products">Products</a>
         <a href="#contact">Contact</a>
         <button class="button secondary" id="navInquiryButton" type="button">Inquiry <span class="count">0</span></button>
+        <button class="button secondary" id="logoutButton" type="button">Logout</button>
       </div>
     </div>
   </nav>
@@ -851,17 +953,20 @@
     <div class="container footer-inner">
       <div>
         <b>DRDI Supply</b>
-        <p>China to Congo sourcing support for wholesale clothing buyers.</p>
+        <p>B2B product sourcing support for wholesale buyers.</p>
       </div>
       <div>
-        <p><b>Email:</b> sourcing@optimtech.example</p>
+        <p><b>Email:</b> drdi-supply@gmail.com</p>
       </div>
     </div>
   </footer>
+  </div>
 
   <script>
     const sheetCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTMobTmiW6i59SxXd1BRPC1VDLbkyN46mxzvz6Yu3R7jACtvzRd27tOQZ7xk_Uxj8YLGW-TzePHvpOb/pub?output=csv";
     const fallbackImageUrl = "https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=900&q=80";
+    const loginUsername = "user1";
+    const loginPassword = "user1";
 
     let products = [];
     const inquiry = [];
@@ -869,6 +974,10 @@
     let activeCategory = "All";
     const productGrid = document.getElementById("productGrid");
     const categoryFilter = document.getElementById("categoryFilter");
+    const loginScreen = document.getElementById("loginScreen");
+    const loginForm = document.getElementById("loginForm");
+    const loginError = document.getElementById("loginError");
+    const siteContent = document.getElementById("siteContent");
     const inquiryItems = document.getElementById("inquiryItems");
     const modal = document.getElementById("inquiryModal");
     const productModal = document.getElementById("productModal");
@@ -880,6 +989,56 @@
     const clearInquiryButton = document.getElementById("clearInquiry");
     const dataStatus = document.getElementById("dataStatus");
     const countBadges = document.querySelectorAll(".count");
+
+    function initializeAuth() {
+      if (sessionStorage.getItem("drdiCatalogLoggedIn") === "true") {
+        unlockCatalog();
+        return;
+      }
+
+      lockCatalog();
+    }
+
+    function unlockCatalog() {
+      loginScreen.classList.add("hidden");
+      siteContent.classList.remove("locked");
+      if (products.length === 0) {
+        loadProductsFromSheet();
+      }
+      updateInquiry();
+    }
+
+    function lockCatalog() {
+      loginScreen.classList.remove("hidden");
+      siteContent.classList.add("locked");
+      loginForm.reset();
+      loginError.classList.remove("visible");
+    }
+
+    function handleLogin(event) {
+      event.preventDefault();
+      const formData = new FormData(loginForm);
+      const username = String(formData.get("username") || "").trim();
+      const password = String(formData.get("password") || "");
+
+      if (username === loginUsername && password === loginPassword) {
+        sessionStorage.setItem("drdiCatalogLoggedIn", "true");
+        unlockCatalog();
+        return;
+      }
+
+      loginError.classList.add("visible");
+    }
+
+    function logout() {
+      sessionStorage.removeItem("drdiCatalogLoggedIn");
+      inquiry.splice(0, inquiry.length);
+      updateInquiry();
+      closeModal();
+      closeProductModal();
+      closeImageModal();
+      lockCatalog();
+    }
 
     function renderProducts() {
       const visibleProducts = getVisibleProducts();
@@ -904,7 +1063,7 @@
                 <p class="sku">${escapeHtml(product.sku)}</p>
                 <h3 class="product-name">${escapeHtml(product.name)}</h3>
               </div>
-              <div class="price">RMB ${escapeHtml(product.price)}</div>
+              <div class="price">USD ${escapeHtml(product.price)}</div>
             </div>
             <div class="details">
               <span><b>Sizes:</b> ${escapeHtml(product.sizes)}</span>
@@ -1018,7 +1177,7 @@
         return {
           sku: getRecordValue(record, ["sku", "itemcode", "productcode"]),
           name: getRecordValue(record, ["name", "productname", "title"]),
-          price: Number(getRecordValue(record, ["price", "rmb", "pricermb", "unitprice"])) || 0,
+          price: Number(getRecordValue(record, ["price", "usd", "priceusd", "unitprice"])) || 0,
           sizes: getRecordValue(record, ["sizes", "size"]),
           colors: getRecordValue(record, ["colors", "color"]),
           moq: Number(getRecordValue(record, ["moq", "minimumorder", "minimumorderquantity"])) || 1,
@@ -1170,7 +1329,7 @@
           <div class="detail-info">
             <p class="sku">${escapeHtml(product.sku)}</p>
             <h4>${escapeHtml(product.name)}</h4>
-            <div class="price">RMB ${escapeHtml(product.price)}</div>
+            <div class="price">USD ${escapeHtml(product.price)}</div>
             <p class="detail-description">${escapeHtml(product.description || "No product description yet.")}</p>
             <div class="detail-specs">
               <p><b>Sizes</b><span>${escapeHtml(product.sizes || "-")}</span></p>
@@ -1340,7 +1499,7 @@
               <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">
               <div>
                 <h4>${escapeHtml(item.name)}</h4>
-                <p>${escapeHtml(item.sku)} | MOQ ${escapeHtml(item.moq)} pcs | RMB ${escapeHtml(item.price)}</p>
+                <p>${escapeHtml(item.sku)} | MOQ ${escapeHtml(item.moq)} pcs | USD ${escapeHtml(item.price)}</p>
                 <p>Size: ${escapeHtml(item.size || "-")} | Color: ${escapeHtml(item.color || "-")}</p>
                 ${item.note ? `<p>Note: ${escapeHtml(item.note)}</p>` : ""}
               </div>
@@ -1390,7 +1549,7 @@
           <td><strong>${escapeHtml(item.sku)}</strong><br>${escapeHtml(item.name)}</td>
           <td>${escapeHtml(item.size || "-")}</td>
           <td>${escapeHtml(item.color || "-")}</td>
-          <td>RMB ${item.price}</td>
+          <td>USD ${item.price}</td>
           <td>${item.moq} pcs</td>
           <td>${item.qty}</td>
           <td>${escapeHtml(item.note || "-")}</td>
@@ -1560,6 +1719,7 @@
 
     document.getElementById("floatingInquiryButton").addEventListener("click", openModal);
     document.getElementById("navInquiryButton").addEventListener("click", openModal);
+    document.getElementById("logoutButton").addEventListener("click", logout);
     document.getElementById("closeModal").addEventListener("click", closeModal);
     document.getElementById("closeProductModal").addEventListener("click", closeProductModal);
     document.getElementById("closeImageModal").addEventListener("click", closeImageModal);
@@ -1568,6 +1728,7 @@
       updateInquiry();
     });
     pdfButton.addEventListener("click", generatePdf);
+    loginForm.addEventListener("submit", handleLogin);
 
     modal.addEventListener("click", event => {
       if (event.target === modal) {
@@ -1593,8 +1754,7 @@
       }
     });
 
-    loadProductsFromSheet();
-    updateInquiry();
+    initializeAuth();
   </script>
 </body>
 </html>
